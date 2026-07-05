@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Time Saver — Report Analysis</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="mark">
+        <svg class="mark-icon" viewBox="0 0 32 32" fill="none">
+          <rect x="1" y="1" width="30" height="30" rx="6" stroke="#2BA897" stroke-width="1.4"/>
+          <path d="M16 8v16M8 16h16" stroke="#2BA897" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="mark-text">DOCTOR TIME<br>SAVER</div>
+        </div>
+      </div>
+      <div class="mark-sub">Report Analysis Console</div>
+      <svg class="waveform" viewBox="0 0 260 22" preserveAspectRatio="none">
+        <path d="M0,11 L40,11 L48,2 L56,20 L64,11 L100,11 L108,4 L116,18 L124,11 L260,11"/>
+      </svg>
+    </div>
+
+    <button class="sidebar-new-btn" onclick="startNewAnalysis()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      New analysis
+    </button>
+
+    <div class="sidebar-section-label">Recent reports</div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty" id="historyEmpty">No reports analyzed yet.<br>Upload one to get started.</div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="status-row">
+        <span class="status-dot" id="ollamaStatusDot"></span>
+        <span id="ollamaStatusText">Checking engine…</span>
+      </div>
+      <div id="ollamaModelText">—</div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">New analysis <span class="dim">/ no report loaded</span></div>
+      <div class="topbar-badge">
+        <span class="status-dot" id="topbarStatusDot"></span>
+        <span id="topbarStatusText">Engine offline</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <div class="intro-block" id="introBlock">
+        <div class="intro-eyebrow">Local AI · Private · Free</div>
+        <h1 class="intro-heading">Read any lab report in plain English</h1>
+        <p class="intro-sub">Upload a PDF or photo of a lab report, prescription, or scan — or paste the text directly. Every value is checked against its normal range and explained in plain language, on your own machine.</p>
+        <div class="type-chips">
+          <span class="type-chip">CBC</span>
+          <span class="type-chip">LFT / RFT</span>
+          <span class="type-chip">CSF</span>
+          <span class="type-chip">Biopsy</span>
+          <span class="type-chip">Ultrasound</span>
+          <span class="type-chip">X-Ray / CT / MRI</span>
+          <span class="type-chip">Prescriptions</span>
+        </div>
+      </div>
+
+      <!-- ---- UPLOAD PANEL ---- -->
+      <div class="panel" id="uploadPanel">
+        <div class="panel-head">
+          <h2><span class="step-num">1</span> Provide a report</h2>
+          <div class="tabs">
+            <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">Upload file</button>
+            <button class="tab-btn" id="tabTextBtn" onclick="switchTab('text')">Paste text</button>
+          </div>
+        </div>
+
+        <div class="tab-content active" id="tabUpload">
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="dropzone-title">Drop a file or click to browse</div>
+            <div class="dropzone-sub">PDF (multi-page supported) or image — PNG, JPG · max 16MB</div>
+            <div id="fileChipHolder"></div>
+          </div>
+          <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg">
+        </div>
+
+        <div class="tab-content" id="tabText">
+          <label class="field-label">Report text</label>
+          <textarea id="reportTextArea" placeholder="Paste the report text here, e.g.&#10;Hemoglobin: 9.8 g/dl (13.5-17.5)&#10;WBC: 12,400 /cumm (4000-11000)"></textarea>
+        </div>
+
+        <label class="field-label">Question (optional)</label>
+        <input type="text" id="questionInput" placeholder="e.g. Is this normal? What does this kidney test mean?">
+
+        <button class="btn-primary" id="analyzeBtn" onclick="submitAnalysis()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+          Analyze report
+        </button>
+
+        <div class="error-box" id="errorBox"></div>
+      </div>
+
+      <!-- ---- LOADING ---- -->
+      <div class="panel loading-panel" id="loadingPanel">
+        <div class="scan-bar"></div>
+        <div class="loading-text" id="loadingText">Reading report…</div>
+      </div>
+
+      <!-- ---- RESULT ---- -->
+      <div class="panel result-panel" id="resultPanel">
+        <div class="panel-head">
+          <h2><span class="step-num">2</span> Analysis</h2>
+        </div>
+        <div class="result-meta-row">
+          <span class="src" id="resultSrc">—</span>
+          <span class="src" id="resultTime">—</span>
+        </div>
+        <div class="analysis-output" id="analysisOutput"></div>
+
+        <span class="extracted-toggle" onclick="toggleExtracted()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          View extracted text
+        </span>
+        <div class="extracted-box" id="extractedTextBox"></div>
+      </div>
+
+      <div class="disclaimer-bar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.7 3.86a2 2 0 00-3.4 0z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><strong>Not a substitute for medical advice.</strong> This tool is informational only and cannot replace a qualified doctor. Always confirm findings with your physician.</div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
